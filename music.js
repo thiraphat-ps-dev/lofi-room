@@ -94,6 +94,11 @@ export function createMusic() {
   let weatherKind = 'clear';
   let song = null;
   let rand = Math.random;
+  // Listening together: { seed, t0, mood }. Everyone in a room is given the same seed, the moment
+  // the radio was started (t0, on this machine's clock) and the mood, and each track is written
+  // from the seed and its own number, so whoever tunes in, whenever, lands on the same bar.
+  let shared = null;
+  let silent = false; // running a track forward without sounding it
   const listeners = new Set();
   const kicks = []; // audio times of recent kicks, for the scenes
 
@@ -216,6 +221,7 @@ export function createMusic() {
 
   /** Electric piano: a sine whose bright FM attack fades into a pure tone. */
   function ep(m, at, dur, vel) {
+    if (silent) return;
     const f = mtof(m);
     const end = at + dur + 1.6;
     const g = env(at, 0.11 * vel, 0.006, dur + 1.5, keysBus);
@@ -233,6 +239,7 @@ export function createMusic() {
   }
   /** Synth pad for the city: two detuned saws, slow in, through their own lowpass. */
   function pad(m, at, dur, vel) {
+    if (silent) return;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 1100;
@@ -247,6 +254,7 @@ export function createMusic() {
   }
   /** Plucked string for the campfire: a triangle and its octave, dying away quickly. */
   function pluck(m, at, dur, vel) {
+    if (silent) return;
     const g = env(at, 0.12 * vel, 0.003, Math.min(1.4, dur + 0.6), keysBus);
     osc('triangle', mtof(m), at, at + 1.6, g);
     const g2 = env(at, 0.03 * vel, 0.002, 0.3, keysBus);
@@ -254,6 +262,7 @@ export function createMusic() {
   }
   /** A soft bell for the melody. */
   function bell(m, at, vel) {
+    if (silent) return;
     const f = mtof(m);
     const g = env(at, 0.07 * vel, 0.004, 1.3, keysBus);
     const car = osc('sine', f, at, at + 1.4, g);
@@ -268,6 +277,7 @@ export function createMusic() {
     mod.onended = () => mod.disconnect();
   }
   function bass(m, at, dur, vel) {
+    if (silent) return;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 420;
@@ -282,6 +292,7 @@ export function createMusic() {
     setTimeout(() => g.disconnect(), (at - ctx.currentTime + dur + 0.8) * 1000);
   }
   function noise(at, dur, type, f, q, peak, decay, dest = bus) {
+    if (silent) return;
     const s = ctx.createBufferSource();
     s.buffer = noiseBuf;
     const fl = ctx.createBiquadFilter();
@@ -295,6 +306,7 @@ export function createMusic() {
     s.onended = () => s.disconnect();
   }
   function kick(at, vel) {
+    if (silent) return;
     const o = ctx.createOscillator();
     o.frequency.setValueAtTime(130, at);
     o.frequency.exponentialRampToValueAtTime(42, at + 0.12);
@@ -310,6 +322,7 @@ export function createMusic() {
     if (kicks.length > 8) kicks.shift();
   }
   function snare(at, vel) {
+    if (silent) return;
     noise(at, 0.3, 'bandpass', 1900, 0.7, 0.22 * vel, 0.18);
     const o = ctx.createOscillator();
     o.type = 'triangle';
@@ -325,14 +338,23 @@ export function createMusic() {
 
   // ---------------------------------------------------------------- writing a track
 
-  const moodNow = () => MOODS[fixed || sceneId] || MOODS.room;
+  const moodNow = () => MOODS[shared?.mood || fixed || sceneId] || MOODS.room;
+  const seedRand = (n) => {
+    let s = n % 2147483647 || 1;
+    rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  };
+  const STEPS = FORM.reduce((n, [, bars]) => n + bars * 16, 0);
+  const GAP = 1.6; // the tape stopping, between two tracks
+  /** How long a track lasts from its first step to the first step of the next. */
+  const trackLen = () => (STEPS * 60) / song.bpm / 4 + GAP;
 
   function newTrack(at, n) {
+    if (shared) seedRand(shared.seed * 131 + n * 7919);
     const M = moodNow();
     const key = M.keys[Math.floor(rand() * M.keys.length)];
     const progs = PROGS[M.mode];
     const prog = progs[Math.floor(rand() * progs.length)];
-    const bpm = Math.round(M.bpm * (0.96 + rand() * 0.08) * (weatherKind === 'rain' || weatherKind === 'storm' ? 0.96 : 1));
+    const bpm = Math.round(M.bpm * (0.96 + rand() * 0.08) * (!shared && (weatherKind === 'rain' || weatherKind === 'storm') ? 0.96 : 1)); // a shared track keeps one tempo whatever each listener's weather
     song = {
       n,
       M,
@@ -403,7 +425,7 @@ export function createMusic() {
     const human = () => (rand() - 0.5) * 0.012;
 
     // the tape darkens and opens with the sections, and closes up in the rain
-    if (st === 0) {
+    if (st === 0 && !silent) {
       const wet = weatherKind === 'storm' ? 0.6 : weatherKind === 'rain' || weatherKind === 'fog' ? 0.75 : 1;
       tone.frequency.setTargetAtTime(M.lp * P.lp * wet, at, 1.2);
       crackleGain.gain.setTargetAtTime(0.5 * M.crackle * (P.drums ? 1 : 1.4), at, 1);
@@ -415,7 +437,7 @@ export function createMusic() {
       const play = { ep, pad, pluck }[M.chords];
       const dur = st === 0 ? stepDur * (s.reHit && P.drums ? 9 : 15) : stepDur * 5;
       notes.forEach((m, i) => play(m, t + i * 0.018 + human(), dur, st === 0 ? 0.9 : 0.55));
-      if (st === 0) emit(chordName(chord));
+      if (st === 0 && !silent) emit(chordName(chord));
     }
     // bass: the root on the one, a fifth or the octave later, sometimes a step into the next chord
     if (P.bass) {
@@ -477,10 +499,24 @@ export function createMusic() {
   }
 
   function schedule() {
+    if (shared && ctx.state === 'running' && song && Date.now() - shared.tuned > 1500) {
+      // Has this machine slipped against the room? (An audio clock that was still starting up
+      // when we tuned in, a laptop that slept.) The step about to be written should sound at a
+      // known moment on the room's clock; if it is out by more than a tenth of a second, find
+      // the place again.
+      const want = shared.at + ((song.bar * 16 + song.step) * 60) / song.bpm / 4;
+      const have = (Date.now() - shared.t0) / 1000 + (song.next - ctx.currentTime);
+      if (Math.abs(want - have) > 0.1) tuneIn();
+    }
     const ahead = ctx.currentTime + 0.2;
     while (song && song.next < ahead) {
       if (playStep(song.next) === 'end') {
-        newTrack(tapeStop(song.next + 60 / song.bpm / 4), song.n + 1);
+        const stop = tapeStop(song.next + 60 / song.bpm / 4);
+        if (shared) {
+          // the next one starts when the room's clock says, not when this machine's audio got there
+          shared.at += trackLen();
+          newTrack(Math.max(ctx.currentTime + 0.05, ctx.currentTime + shared.at - (Date.now() - shared.t0) / 1000), song.n + 1);
+        } else newTrack(stop, song.n + 1);
       }
     }
     // the beat for the scenes: how recently the kick hit, 1 falling to 0
@@ -490,7 +526,36 @@ export function createMusic() {
     beat.kick = last < 0 ? 0 : Math.exp(-(now - last) * 7);
   }
 
+  /** Find the place in the shared radio that is playing right now, and pick it up from there. */
+  function tuneIn() {
+    const elapsed = Math.max(0, (Date.now() - shared.t0) / 1000);
+    let n = 1;
+    shared.at = 0;
+    shared.tuned = Date.now();
+    silent = true; // nothing is heard, or shown, until the place is found
+    newTrack(0, n);
+    while (elapsed >= shared.at + trackLen() && n < 5000) {
+      shared.at += trackLen();
+      newTrack(0, ++n);
+    }
+    const stepDur = 60 / song.bpm / 4;
+    const into = elapsed - shared.at;
+    const skip = Math.min(STEPS, Math.ceil((into + 0.12) / stepDur));
+    const now = ctx.currentTime;
+    if (skip >= STEPS) {
+      // in the gap after a track: wait for the next one
+      shared.at += trackLen();
+      newTrack(now + shared.at - elapsed, n + 1);
+    } else {
+      for (let k = 0; k < skip; k++) playStep(0);
+      song.next = now + skip * stepDur - into;
+    }
+    silent = false;
+    emit();
+  }
+
   function emit(chord) {
+    if (silent) return;
     const info = api.info(chord);
     for (const fn of listeners) fn(info);
   }
@@ -506,7 +571,8 @@ export function createMusic() {
       fixed = mood === 'auto' ? null : MOODS[mood] ? mood : null;
       if (!ctx && !build()) return false;
       if (ctx.state === 'suspended') ctx.resume();
-      if (!song || song.M !== moodNow()) newTrack(ctx.currentTime + 0.1, (song?.n || 0) + 1);
+      if (shared) tuneIn();
+      else if (!song || song.M !== moodNow()) newTrack(ctx.currentTime + 0.1, (song?.n || 0) + 1);
       out.gain.cancelScheduledValues(ctx.currentTime);
       out.gain.setTargetAtTime(vol, ctx.currentTime, 0.4);
       playing = true;
@@ -535,7 +601,7 @@ export function createMusic() {
     },
     /** Skip to a new track, with the tape stop. */
     next() {
-      if (!ctx || !song) return;
+      if (!ctx || !song || shared) return; // a shared radio only moves on for the whole room
       newTrack(tapeStop(ctx.currentTime + 0.05), song.n + 1);
     },
     setVolume(v) {
@@ -545,24 +611,41 @@ export function createMusic() {
     /** The scene changed: a station that follows the scene moves on to its mood at the next track. */
     setScene(id) {
       sceneId = id;
-      if (playing && !fixed && song && song.M !== moodNow()) api.next();
+      if (playing && !fixed && !shared && song && song.M !== moodNow()) api.next();
     },
     setWeather(kind) {
       weatherKind = kind;
     },
     info(chord) {
-      if (!song) return { playing };
-      return { playing, track: song.n, key: NOTE[song.key] + (song.M.mode === 'minor' ? 'm' : ''), bpm: song.bpm, chord, mood: fixed || sceneId };
+      if (!song) return { playing, shared: !!shared };
+      return { playing, track: song.n, key: NOTE[song.key] + (song.M.mode === 'minor' ? 'm' : ''), bpm: song.bpm, chord, mood: shared?.mood || fixed || sceneId, shared: !!shared };
     },
     onChange(fn) {
       listeners.add(fn);
     },
     /** For the console: LofiMusic.peek().song is the track being written. */
     peek: () => ({ ctx, out, song, beat }),
-    /** For listening together later: the same seed writes the same music. */
-    seed(n) {
-      let s = n % 2147483647 || 1;
-      rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    /** The same seed writes the same music. */
+    seed: seedRand,
+    /**
+     * Listen together: follow the radio that began at `startedAt` (a time on this machine's clock,
+     * in ms) with this seed and mood. sync(null) goes back to a radio of one's own.
+     */
+    sync(room) {
+      const was = shared;
+      shared = room ? { seed: room.seed >>> 0, t0: room.startedAt, mood: MOODS[room.mood] ? room.mood : 'room', at: 0, tuned: 0 } : null;
+      if (!shared) rand = Math.random;
+      if (!ctx || !playing) return;
+      if (shared) {
+        // cut what is sounding short, then come in where the room is
+        bus.gain.cancelScheduledValues(ctx.currentTime);
+        bus.gain.setValueAtTime(0, ctx.currentTime);
+        bus.gain.setTargetAtTime(0.8, ctx.currentTime + 0.15, 0.2);
+        tuneIn();
+      } else if (was) newTrack(tapeStop(ctx.currentTime + 0.05), (song?.n || 0) + 1);
+    },
+    get shared() {
+      return shared;
     },
   };
   // when resumed, restart the clock from now

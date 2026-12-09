@@ -1,0 +1,14 @@
+# Lofi Room, listening together. Deploy with `npx wrangler deploy` from this folder (needs a
+# Cloudflare account; Durable Objects with the SQLite backend are on the free plan), then put the
+# worker's wss:// address in together.js (SERVER) so the page shows the button.
+name = "lofi-room-together"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

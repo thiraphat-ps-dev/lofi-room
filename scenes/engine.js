@@ -4,7 +4,8 @@
 // This module owns the canvas and the animation loop. Each scene lives in its own module and
 // draws with the helpers in kit.js; app.js picks one through window.LofiScenes.
 
-import { W, H, setSize, setCtx, view, tod, setTod, phaseAt, PHASES } from './kit.js';
+import { W, H, setSize, setCtx, drawInto, view, tod, setTod, phaseAt, PHASES } from './kit.js';
+import { setPeople, anyPeople, emote, stepPeople, personAt, drawPeople } from './people.js';
 import rainyRoom from './room.js';
 import seaside from './sea.js';
 import cabin from './snow.js';
@@ -59,6 +60,7 @@ function present() {
   const ix = Math.min(Math.floor(x), cam.max - 1);
   ctx.drawImage(world, -ix, 0);
   canvas.style.transform = `translateX(${-Math.round((x - ix) * scale)}px)`;
+  if (anyPeople()) drawInto(canvas, () => drawPeople(paintedAt, SW, SH));
   overlayFade();
 }
 function stepCam(dt) {
@@ -138,6 +140,7 @@ function resize() {
 // A ride between two scenes (journey.js), drawn instead of a scene while it lasts.
 let journey = null;
 let sized = null; // the scene the canvas was last sized for
+let paintedAt = 0;
 
 function paint(t) {
   if (!current || !state) return;
@@ -148,12 +151,16 @@ function paint(t) {
     return;
   }
   const wide = isWide();
+  paintedAt = t;
   setCtx(wide ? wctx : ctx);
   current.draw(state, t);
   if (!current.sky?.inline) drawWeather(t); // an indoor scene draws it behind its window frame
   drawFestivalFront(t);
-  if (wide) present();
-  else overlayFade();
+  if (wide) present(); // which also draws the people in the room, over the part on screen
+  else {
+    if (anyPeople()) drawPeople(t, SW, SH);
+    overlayFade();
+  }
 }
 function overlayFade() {
   if (fadeLeft > 0) {
@@ -234,6 +241,7 @@ function frame(now) {
       current.update(state);
       stepWeather(state);
       stepFestival();
+      stepPeople();
       if (fadeLeft > 0) fadeLeft--;
       acc -= STEP;
     }
@@ -264,9 +272,16 @@ addEventListener('keydown', touch);
 canvas.style.touchAction = 'none'; // a finger drags the camera, not the page
 // On a wide scene the pointer might be starting a drag, so the poke waits for it to lift without
 // having gone anywhere; elsewhere it lands at once, as it always has.
+// someone from the listening-together room, sitting along the bottom of the screen
+const who = (e) => (anyPeople() && !journey ? personAt(Math.floor(e.clientX / scale), Math.floor(e.clientY / scale), SW, SH) : null);
+const tap = (e) => {
+  const p = who(e);
+  if (p) dispatchEvent(new CustomEvent('lofi:person', { detail: { id: p.id, me: !!p.me } }));
+  else if (current?.poke && state) current.poke(state, ...at(e));
+};
 canvas.addEventListener('pointerdown', (e) => {
   if (!isWide()) {
-    if (current?.poke && state) current.poke(state, ...at(e));
+    tap(e);
     return;
   }
   cam.drag = { id: e.pointerId, x0: e.clientX, cam0: cam.x, moved: false };
@@ -285,14 +300,14 @@ canvas.addEventListener('pointermove', (e) => {
     present();
     return;
   }
-  canvas.style.cursor = current?.hot && state && current.hot(state, ...at(e)) ? 'pointer' : '';
+  canvas.style.cursor = who(e) || (current?.hot && state && current.hot(state, ...at(e))) ? 'pointer' : '';
 });
 const drop = (e) => {
   const d = cam.drag;
   if (!d || d.id !== e.pointerId) return;
   cam.drag = null;
   canvas.style.cursor = '';
-  if (!d.moved && e.type === 'pointerup' && isWide() && current?.poke && state) current.poke(state, ...at(e));
+  if (!d.moved && e.type === 'pointerup' && isWide()) tap(e);
 };
 canvas.addEventListener('pointerup', drop);
 canvas.addEventListener('pointercancel', drop);
@@ -343,6 +358,13 @@ window.LofiScenes = {
   weatherNow,
   weatherSound,
   peek: () => ({ scene: current, state, weather, cam }),
+  // the people listening together who are in this scene: [{ id, hue, me }], gathered round `at`
+  // (a fraction of the screen's width, 0.5 by default); emote(id, 'wave' | 'heart')
+  people: (list, at) => {
+    setPeople(list, at);
+    if (still) paint(performance.now());
+  },
+  emote,
 };
 // ?festival=newyear (or christmas, loykrathong, cny, songkran) shows one on any day
 const preview = new URLSearchParams(location.search).get('festival');

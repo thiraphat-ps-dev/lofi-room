@@ -46,6 +46,7 @@
       <symbol id="i-fog" viewBox="0 0 24 24"><path d="M4 9h16M6 13h12M4 17h16M8 5h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></symbol>
       <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 20v-8M12 12c0-3.5-2.5-6-7-6 0 4 2.5 6.500 7 6zM12 14c0-3 2.200-5 6.500-5 0 3.500-2.200 5.500-6.500 5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-people" viewBox="0 0 24 24"><path d="M9 11a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400zM3 19c0-3 2.700-5 6-5s6 2 6 5M16 5.200a3 3 0 0 1 0 5.600M18 14.300c1.800.700 3 2.300 3 4.700" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-map" viewBox="0 0 24 24"><path d="M3.5 6.5l5-2 7 2.5 5-2v13l-5 2-7-2.5-5 2zM8.5 4.5v13M15.5 7v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></symbol>
       <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
@@ -104,6 +105,9 @@
               <svg class="icon" aria-hidden="true"><use href="#i-bell" /></svg>
             </button>
           </div>
+          <button class="glass icon-btn round together-btn" id="together-open" type="button" aria-haspopup="dialog" aria-label="ฟังด้วยกัน" title="ฟังด้วยกัน" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-people" /></svg><span class="count" id="together-count"></span>
+          </button>
           <button class="glass icon-btn round lang-btn" id="lang" type="button" lang="en" aria-label="Switch to English" title="Switch to English">EN</button>
           <button class="glass icon-btn round" id="hide-ui" type="button" aria-pressed="false" aria-label="ซ่อนแผง" title="ซ่อนแผง">
             <svg class="icon" aria-hidden="true"><use href="#i-eye-off" /></svg>
@@ -193,6 +197,37 @@
       <div class="map-frame">
         <canvas id="map-canvas" aria-hidden="true"></canvas>
         <div class="map-pins" id="map-pins"></div>
+      </div>
+    </dialog>
+    <dialog class="glass map-dialog together" id="together" aria-labelledby="together-title">
+      <div class="map-head">
+        <p class="map-title" id="together-title" data-i18n="together">ฟังด้วยกัน</p>
+        <button class="icon-btn" id="together-close" type="button" aria-label="ปิด" data-i18n-aria="close">
+          <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
+        </button>
+      </div>
+      <form id="tg-off" class="tg-form">
+        <p class="j-line" data-i18n="tgIntro">เปิดห้องส่วนตัวแล้วส่งลิงก์ให้เพื่อน จะเห็นกันในฉาก และฟังวิทยุ Lofi Room เพลงเดียวกันพร้อมกันได้</p>
+        <label class="tg-field"><span data-i18n="tgName">ชื่อที่คนในห้องจะเห็น</span>
+          <input id="tg-name" type="text" maxlength="16" autocomplete="nickname" />
+        </label>
+        <div class="tg-hues" id="tg-hues"></div>
+        <button class="chip tg-main" id="tg-go" type="submit">สร้างห้อง</button>
+        <p class="j-note" id="tg-status" role="status"></p>
+        <p class="j-note" data-i18n="tgPrivacy">ส่งออกไปแค่ชื่อ สี ฉากที่อยู่ และวิทยุที่เปิด ไม่มีแชต ไม่มีบัญชี ห้องลืมทุกอย่างเมื่อคนสุดท้ายออก</p>
+      </form>
+      <div id="tg-on" hidden>
+        <div class="tg-link">
+          <input id="tg-link" type="text" readonly aria-label="ลิงก์ห้อง" data-i18n-aria="tgLink" />
+          <button class="chip" id="tg-copy" type="button" data-i18n="tgCopy">คัดลอกลิงก์</button>
+        </div>
+        <ul class="tg-people" id="tg-people"></ul>
+        <p class="j-line tg-radio"><span id="tg-radio"></span> <button class="chip" id="tg-listen" type="button" data-i18n="tgListen" hidden>ฟังด้วย</button></p>
+        <p class="j-note" data-i18n="tgRadioHint">เลือกสถานีในกลุ่มวิทยุ Lofi Room เพื่อเปิดให้ทั้งห้อง แตะคนในฉากเพื่อส่งหัวใจ</p>
+        <div class="tg-actions">
+          <button class="chip" id="tg-wave" type="button" data-i18n="tgWave">โบกมือ</button>
+          <button class="chip" id="tg-leave" type="button" data-i18n="tgLeave">ออกจากห้อง</button>
+        </div>
       </div>
     </dialog>
     <dialog class="glass map-dialog journal" id="journal" aria-labelledby="journal-title">

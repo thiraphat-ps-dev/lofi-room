@@ -7,6 +7,7 @@ import { renderMap } from './map.js';
 import { stats as growthStats, addRound, reset as resetGrowth, DECOR } from './growth.js';
 import { drawInto, px } from './scenes/kit.js';
 import { drawPlant } from './scenes/grow.js';
+import { createTogether, available as togetherOn, invited, linkFor } from './together.js';
 
 (() => {
   'use strict';
@@ -381,6 +382,7 @@ import { drawPlant } from './scenes/grow.js';
   music.setVolume(Number($('vol').value || 60) / 100);
 
   function open(url) {
+    if (isGen(url) && tog?.state.status === 'on') tog.radio(url === 'lofi:auto' ? sceneId : url.slice(5)); // in a room, the radio is everyone's
     clearTimeout(skipTimer);
     if (isGen(url)) {
       openGen(url);
@@ -455,7 +457,8 @@ import { drawPlant } from './scenes/grow.js';
     else player.playVideo();
   });
   $('prev').addEventListener('click', () => (gen ? stepStation(-1) : step(-1)));
-  $('next').addEventListener('click', () => (gen && music.playing ? music.next() : step(1))); // on the radio: a new track
+  // on the radio: a new track (for the whole room, when the room's radio is what is playing)
+  $('next').addEventListener('click', () => (gen && music.playing ? (music.shared && tog?.state.status === 'on' ? tog.radio(music.shared.mood) : music.next()) : step(1)));
   $('vol').value = store.get('vol', 60);
   $('vol').addEventListener('input', (e) => {
     store.set('vol', Number(e.target.value));
@@ -830,8 +833,11 @@ import { drawPlant } from './scenes/grow.js';
     store.set('scene', scene.id);
     sceneId = scene.id;
     labelScene();
+    sceneHook?.();
   }
   let sceneId = null;
+  let sceneHook = null; // listening together wants to know when we go somewhere else
+  let tog = null;
   function labelScene() {
     const name = named(window.LofiScenes.list.find((x) => x.id === sceneId), 'name');
     $('scene-name').textContent = name;
@@ -876,6 +882,166 @@ import { drawPlant } from './scenes/grow.js';
     $('hide-ui').title = label;
   }
 
+  // ---------------------------------------------------------------- listening together
+
+  // A private room behind a link (together.js): who is here and where, a wave or a heart, and
+  // the Lofi Room radio shared, so everyone hears the same track at the same bar.
+  const HUES = [30, 350, 200, 140, 270, 50];
+  const sceneName = (id) => named(window.LofiScenes.list.find((x) => x.id === id) || { name: id }, 'name');
+  const stationFor = (mood) => (STATIONS.some((st) => st.url === 'lofi:' + mood) ? 'lofi:' + mood : 'lofi:auto');
+  let who = store.get('who', { name: '', hue: HUES[Math.floor(Math.random() * HUES.length)] });
+
+  /** Tune this browser to the room's radio (needs a click first, like any sound). */
+  function followRadio() {
+    const radio = tog.state.radio;
+    if (!radio) return;
+    const cur = music.shared;
+    if (cur && cur.seed === radio.seed >>> 0 && cur.t0 === radio.startedAt && music.playing) return; // already there
+    music.sync(radio);
+    const url = stationFor(radio.mood);
+    if (gen !== url || !music.playing) openGen(url);
+  }
+
+  function showPeople() {
+    const st = tog.state;
+    const all = st.status === 'on' && st.me ? [{ ...st.me, me: true }, ...st.people] : [];
+    // they sit in the gap between the player and the station list, where the panels don't cover them
+    const [left, right] = [document.querySelector('.bottom > :first-child'), document.querySelector('.bottom > :last-child')].map((el) => el.getBoundingClientRect());
+    const gap = left !== right && right.left - left.right > 80 ? (left.right + right.left) / 2 / innerWidth : 0.5;
+    window.LofiScenes.people(all.filter((p) => p.scene === sceneId).map((p) => ({ id: p.id, hue: p.hue, me: !!p.me })), gap);
+    return all;
+  }
+
+  function renderTogether() {
+    const st = tog.state;
+    const on = st.status === 'on';
+    const all = showPeople();
+    const b = $('together-open');
+    b.classList.toggle('on', on);
+    $('together-count').textContent = on ? String(all.length) : '';
+    const label = on ? t('tgIn', all.length) : t('together');
+    b.title = label;
+    b.setAttribute('aria-label', label);
+
+    $('tg-off').hidden = on;
+    $('tg-on').hidden = !on;
+    const code = invited();
+    $('tg-go').textContent = st.status === 'connecting' ? t('tgConnecting') : code && st.status !== 'full' ? t('tgJoin') : t('tgCreate');
+    $('tg-go').disabled = st.status === 'connecting';
+    $('tg-status').textContent = st.status === 'full' ? t('tgFull') : st.status === 'lost' ? t('tgLost') : code ? t('tgInvited') : '';
+    if (!on) return;
+    $('tg-link').value = linkFor(st.code);
+    $('tg-people').replaceChildren(
+      ...all.map((p) => {
+        const li = document.createElement('li');
+        const dot = document.createElement('span');
+        dot.className = 'dot';
+        dot.style.background = `hsl(${Number(p.hue) || 0}, 46%, 45%)`;
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = p.name + (p.me ? ' · ' + t('tgYou') : ''); // a name is someone else's text: never markup
+        const where = document.createElement(p.me || p.scene === sceneId ? 'span' : 'button');
+        where.className = 'where';
+        where.textContent = sceneName(p.scene);
+        if (where.tagName === 'BUTTON') {
+          where.type = 'button';
+          where.title = t('tgGo');
+          where.addEventListener('click', () => {
+            $('together').close();
+            pickScene(p.scene, true);
+          });
+        }
+        li.append(dot, name, where);
+        return li;
+      }),
+    );
+    const radio = st.radio;
+    const mine = radio && music.shared && music.shared.seed === radio.seed >>> 0 && gen && music.playing;
+    $('tg-radio').textContent = radio ? t('tgRadio', named(genStation(stationFor(radio.mood)))) + (mine ? ' · ' + t('tgTuned') : '') : t('tgNoRadio');
+    $('tg-listen').hidden = !radio || !!mine;
+  }
+
+  if (togetherOn) {
+    tog = createTogether({
+      onChange: renderTogether,
+      onEmote: (m) => window.LofiScenes.emote(m.kind === 'heart' && m.to ? m.to : m.from, m.kind),
+      // the room's radio changed (or we have just come in): follow it if we are listening to the radio already
+      onRadio(radio, first) {
+        if (!radio) {
+          if (music.shared) music.sync(null);
+        } else if (music.shared || (!first && gen && music.playing)) followRadio();
+        renderTogether();
+      },
+    });
+    sceneHook = () => {
+      tog.move(sceneId);
+      renderTogether();
+    };
+    $('together-open').hidden = false;
+    $('tg-name').value = who.name;
+    $('tg-hues').replaceChildren(
+      ...HUES.map((h) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'hue';
+        b.style.background = `hsl(${h}, 46%, 45%)`;
+        b.setAttribute('aria-pressed', String(h === who.hue));
+        b.setAttribute('aria-label', t('tgColour') + ' ' + (HUES.indexOf(h) + 1));
+        b.addEventListener('click', () => {
+          who.hue = h;
+          for (const o of $('tg-hues').children) o.setAttribute('aria-pressed', String(o === b));
+        });
+        return b;
+      }),
+    );
+    $('together-open').addEventListener('click', () => {
+      renderTogether();
+      $('together').showModal();
+    });
+    $('together-close').addEventListener('click', () => $('together').close());
+    $('together').addEventListener('click', (e) => e.target === $('together') && $('together').close());
+    $('tg-off').addEventListener('submit', (e) => {
+      e.preventDefault();
+      who.name = $('tg-name').value.trim().slice(0, 16) || t('tgGuest');
+      store.set('who', who);
+      const me = { name: who.name, hue: who.hue, scene: sceneId };
+      const code = tog.state.status === 'full' ? null : invited();
+      const joined = code ? tog.join(code, me) : tog.create(me);
+      // the address bar becomes the invitation, so it can be copied from there too
+      if (joined) history.replaceState(null, '', linkFor(joined));
+    });
+    $('tg-copy').addEventListener('click', async () => {
+      $('tg-link').select();
+      try {
+        await navigator.clipboard.writeText($('tg-link').value);
+        $('tg-copy').textContent = t('tgCopied');
+        setTimeout(() => ($('tg-copy').textContent = t('tgCopy')), 1600);
+      } catch {
+        /* no clipboard access: the link is selected, ready to copy by hand */
+      }
+    });
+    $('tg-listen').addEventListener('click', () => {
+      followRadio();
+      renderTogether();
+    });
+    $('tg-wave').addEventListener('click', () => tog.emote('wave'));
+    $('tg-leave').addEventListener('click', () => {
+      tog.leave();
+      if (music.shared) music.sync(null);
+      const u = new URL(location.href);
+      u.searchParams.delete('room');
+      history.replaceState(null, '', u);
+      renderTogether();
+    });
+    // a tap on someone sitting in the scene: a heart for them, or a wave if it is you
+    addEventListener('resize', showPeople);
+    addEventListener('lofi:person', (e) => (e.detail.me ? tog.emote('wave') : tog.emote('heart', e.detail.id)));
+    music.onChange(() => $('together').open && renderTogether());
+    renderTogether();
+    // arrived by an invitation: ask for a name before going in
+    if (invited()) $('together').showModal();
+  }
+
   // ---------------------------------------------------------------- language
 
   /** Put every piece of text on the page into the current language, keeping all state. */
@@ -900,6 +1066,7 @@ import { drawPlant } from './scenes/grow.js';
     labelHide();
     labelJournal();
     if ($('journal').open) renderJournal();
+    if (tog) renderTogether();
     showNotifyState();
     setRunning(!!endsAt);
     tickClock();
