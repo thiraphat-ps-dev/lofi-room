@@ -927,11 +927,13 @@ import { createTogether, available as togetherOn, invited, linkFor } from './tog
 
   // The camera button saves what the scene looks like now (never the panels): a PNG, or three
   // seconds of it as a GIF that loops. Both are made here in the page and offered as a download.
-  const SHOT = { scale: 3, gifScale: 2, frames: 36 }; // a 640 x 360 scene comes out 1920 x 1080; the GIF 1280 x 720
+  // a 640 x 360 scene comes out 1920 x 1080; the GIF 1280 x 720, or 640 x 360 when more than `busy`
+  // of the picture changes from frame to frame (snowfall, a flickering lamp), which keeps it about a third the size
+  const SHOT = { scale: 3, gifScale: 2, frames: 36, busy: 0.1 };
   let shotUrl = null;
   let shooting = false;
 
-  function showShot(blob, ext) {
+  function showShot(blob, ext, size) {
     if (shotUrl) URL.revokeObjectURL(shotUrl);
     shotUrl = URL.createObjectURL(blob);
     const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
@@ -942,7 +944,7 @@ import { createTogether, available as togetherOn, invited, linkFor } from './tog
     a.download = `lofi-room-${sceneId}-${stamp}.${ext}`;
     a.hidden = false;
     const kb = blob.size / 1024;
-    $('shot-status').textContent = t('shotReady', ext.toUpperCase(), kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB');
+    $('shot-status').textContent = t('shotReady', ext.toUpperCase() + (size ? ' ' + size : ''), kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB');
   }
   function shotBusy(on) {
     shooting = on;
@@ -961,7 +963,7 @@ import { createTogether, available as togetherOn, invited, linkFor } from './tog
     const c = big.getContext('2d');
     c.imageSmoothingEnabled = false;
     c.drawImage(small, 0, 0, big.width, big.height);
-    big.toBlob((blob) => blob && showShot(blob, 'png'), 'image/png');
+    big.toBlob((blob) => blob && showShot(blob, 'png', `${big.width}×${big.height}`), 'image/png');
   }
 
   function takeGif() {
@@ -985,17 +987,30 @@ import { createTogether, available as togetherOn, invited, linkFor } from './tog
     await pause();
     // the palette comes from a spread of the frames; colours it never saw go to their nearest
     const { palette, indexOf } = quantize([0, 0.25, 0.5, 0.75, 1].map((f) => frames[Math.round(f * (frames.length - 1))].data));
-    const gif = gifWriter({ width, height, palette, delay: 8, scale: SHOT.gifScale });
-    for (let f = 0; f < frames.length; f++) {
+    // first every frame as palette indices, counting how much moves between one and the next
+    const total = frames.length;
+    let moved = 0;
+    for (let f = 0; f < total; f++) {
       const d = frames[f].data;
       const idx = new Uint8Array(width * height);
-      for (let i = 0, p = 0; i < idx.length; i++, p += 4) idx[i] = indexOf(d[p], d[p + 1], d[p + 2]);
-      gif.add(idx);
-      frames[f] = null; // done with it
-      $('shot-status').textContent = t('shotEncoding', Math.round(((f + 1) / frames.length) * 100));
+      const prev = f ? frames[f - 1] : null;
+      for (let i = 0, p = 0; i < idx.length; i++, p += 4) {
+        idx[i] = indexOf(d[p], d[p + 1], d[p + 2]);
+        if (prev && idx[i] !== prev[i]) moved++;
+      }
+      frames[f] = idx; // the pixels are done with
+      $('shot-status').textContent = t('shotEncoding', Math.round(((f + 1) / total) * 50));
       await pause();
     }
-    showShot(new Blob([gif.end()], { type: 'image/gif' }), 'gif');
+    const busy = moved / ((total - 1) * width * height) > SHOT.busy;
+    const scale = busy ? 1 : SHOT.gifScale;
+    const gif = gifWriter({ width, height, palette, delay: 8, scale });
+    for (let f = 0; f < total; f++) {
+      gif.add(frames[f]);
+      $('shot-status').textContent = t('shotEncoding', 50 + Math.round(((f + 1) / total) * 50));
+      await pause();
+    }
+    showShot(new Blob([gif.end()], { type: 'image/gif' }), 'gif', `${width * scale}×${height * scale}`);
     shotBusy(false);
   }
 

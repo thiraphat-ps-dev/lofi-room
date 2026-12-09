@@ -65,6 +65,7 @@ function present() {
 }
 function stepCam(dt) {
   if (!isWide() || cam.drag || still || document.hidden) return;
+  if (onFrame) return; // hold still while a GIF is being taken: a pan changes every pixel
   if (performance.now() - cam.touched < REST) return;
   // ease off towards either end, never quite stopping until it gets there
   const edge = Math.min(cam.x, cam.max - cam.x);
