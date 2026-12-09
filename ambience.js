@@ -374,6 +374,41 @@ const BEDS = {
     };
   },
 
+  train(out) {
+    // inside the carriage: the rumble under the floor, the wheels over the rail joints (two
+    // bogies, so da-dum ... da-dum), the fan. On a bridge it rings hollow; in a tunnel it roars.
+    const nodes = [];
+    const rumble = amp(0.4);
+    const lp = filt('lowpass', 220);
+    nodes.push(src('brown', chain(lp, rumble, out)));
+    const r = wander(rumble.gain, 0.32, 0.5, 1, 3);
+    nodes.push(src('white', chain(filt('bandpass', 1000, 1.2), amp(0.008), out))); // the fan
+    const ring = amp(0);
+    nodes.push(src('white', chain(filt('bandpass', 420, 6), ring, out)));
+    const clacks = amp(1);
+    clacks.connect(out);
+    const beatS = 0.64;
+    const wheels = every(beatS, beatS, (at) => {
+      for (const [dt, v] of [[0, 0.07], [0.1, 0.055], [0.3, 0.04], [0.4, 0.03]]) {
+        burst(clacks, at + dt, { kind: 'brown', type: 'lowpass', f: 260, vol: v * 4, decay: 0.05 });
+        burst(clacks, at + dt, { type: 'bandpass', f: 1100, q: 2, vol: v * 0.5, decay: 0.025 });
+      }
+    });
+    return {
+      nodes,
+      tick(now, lv) {
+        const hollow = lv.hollow ?? 0;
+        const tunnel = lv.tunnel ?? 0;
+        if (tunnel) rumble.gain.setTargetAtTime(0.8, now, 0.2);
+        else r(now);
+        lp.frequency.setTargetAtTime(tunnel ? 520 : 220, now, 0.2);
+        ring.gain.setTargetAtTime(hollow ? 0.12 : 0, now, 0.15);
+        clacks.gain.setTargetAtTime(hollow || tunnel ? 1.6 : 1, now, 0.2);
+        wheels(now);
+      },
+    };
+  },
+
   rooftop(out, phase) {
     // the city a long way down: a low roar of traffic, the air conditioner beside us, a horn
     // now and then, crickets after dark and mynas by day
@@ -645,6 +680,34 @@ const SFX = {
     g.gain.linearRampToValueAtTime(0.22, at + dur * 0.45);
     g.gain.linearRampToValueAtTime(0, at + dur);
     src('brown', chain(lp, g, out), at, dur + 0.1);
+  },
+  whistle(out, at) {
+    // the diesel's two-tone horn from the head of the train: a short one, then a long one
+    for (const [k, d] of [[0, 0.5], [0.9, 1.6]]) {
+      const lp = filt('lowpass', 900);
+      lp.connect(out);
+      tone(lp, at + k, { f: 311, type: 'sawtooth', vol: 0.03, attack: 0.08, decay: d });
+      tone(lp, at + k, { f: 370, type: 'sawtooth', vol: 0.025, attack: 0.08, decay: d });
+    }
+  },
+  crossing(out, at) {
+    // a level-crossing bell coming up and falling away behind, its pitch dropping as we pass
+    for (let k = 0; k < 14; k++) {
+      const near = 1 - Math.abs(k - 6) / 8;
+      const f = k < 6 ? 1560 : 1420;
+      tone(out, at + k * 0.19, { f, type: 'sine', vol: 0.05 * near * near, attack: 0.003, decay: 0.16 });
+      tone(out, at + k * 0.19, { f: f * 2.4, type: 'sine', vol: 0.015 * near * near, attack: 0.003, decay: 0.08 });
+    }
+  },
+  pass(out, at) {
+    // a train the other way: a wall of noise all at once, the clatter of its wheels, then gone
+    const g = amp(0);
+    src('brown', chain(filt('lowpass', 700), g, out), at, 5);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(0.7, at + 0.5);
+    g.gain.linearRampToValueAtTime(0.6, at + 3.6);
+    g.gain.linearRampToValueAtTime(0, at + 4.6);
+    for (let k = 0; k < 30; k++) burst(out, at + 0.5 + k * 0.11, { type: 'bandpass', f: 1400, q: 2, vol: 0.05, decay: 0.03 });
   },
   switch(out, at) {
     burst(out, at, { type: 'highpass', f: 3000, vol: 0.1, decay: 0.015 });
