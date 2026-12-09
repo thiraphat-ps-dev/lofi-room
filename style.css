@@ -800,8 +800,12 @@ body.idle {
     order: -2;
   }
   .tools #lang,
+  .tools #shot-open,
   .tools #hide-ui {
     order: -1;
+  }
+  .tools {
+    gap: 8px; /* so the camera fits on the first row too */
   }
   .time-btn span {
     display: none;
@@ -1041,4 +1045,34 @@ body.idle {
   display: flex;
   justify-content: space-between;
   margin: 12px 4px 2px;
+}
+
+/* Saving a picture of the scene */
+.shot {
+  width: min(520px, calc(100vw - 32px));
+}
+.shot-actions {
+  display: flex;
+  gap: 8px;
+  margin: 0 4px 8px;
+}
+.shot .j-note {
+  margin-top: 0;
+}
+#shot-img {
+  display: block;
+  max-width: 100%;
+  max-height: min(52vh, 420px); /* a phone's picture is tall: keep the save button in reach */
+  margin: 0 auto;
+  image-rendering: pixelated;
+}
+.shot-save {
+  display: inline-flex;
+  align-items: center;
+  margin: 10px 4px 2px;
+  color: inherit;
+  text-decoration: none;
+}
+.shot-save[hidden] {
+  display: none;
 }

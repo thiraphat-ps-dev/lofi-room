@@ -141,6 +141,7 @@ function resize() {
 let journey = null;
 let sized = null; // the scene the canvas was last sized for
 let paintedAt = 0;
+let onFrame = null; // called after each frame is painted, while a GIF is being taken
 
 function paint(t) {
   if (!current || !state) return;
@@ -246,6 +247,7 @@ function frame(now) {
       acc -= STEP;
     }
     paint(now);
+    if (onFrame) onFrame();
   }
   requestAnimationFrame(frame);
 }
@@ -358,6 +360,16 @@ window.LofiScenes = {
   weatherNow,
   weatherSound,
   peek: () => ({ scene: current, state, weather, cam }),
+  /** The picture on screen now, as its pixels: { width, height, data } in scene pixels (for saving it). */
+  grab() {
+    if (still) paint(performance.now());
+    return ctx.getImageData(0, 0, SW, SH);
+  },
+  /** Call fn after every frame painted (twelve a second), until watch(null). Nothing moves with reduced motion on. */
+  watch(fn) {
+    onFrame = fn;
+  },
+  still,
   // the people listening together who are in this scene: [{ id, hue, me }], gathered round `at`
   // (a fraction of the screen's width, 0.5 by default); emote(id, 'wave' | 'heart')
   people: (list, at) => {

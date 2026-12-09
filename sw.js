@@ -5,7 +5,7 @@
 // as the fallback when offline. Google Fonts: cache first, since those files never change.
 // Everything else (YouTube) goes straight to the network.
 
-const CACHE = 'lofi-room-v25';
+const CACHE = 'lofi-room-v26';
 const SHELL = [
   './',
   'index.html',
@@ -17,6 +17,7 @@ const SHELL = [
   'map.js',
   'growth.js',
   'together.js',
+  'gif.js',
   'manifest.webmanifest',
   'fonts/ThiraSans-VF.woff2',
   'icons/favicon-32.png',

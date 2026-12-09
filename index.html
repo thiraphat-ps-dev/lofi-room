@@ -47,6 +47,7 @@
       <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 20v-8M12 12c0-3.5-2.5-6-7-6 0 4 2.5 6.500 7 6zM12 14c0-3 2.200-5 6.500-5 0 3.500-2.200 5.500-6.500 5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-people" viewBox="0 0 24 24"><path d="M9 11a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400zM3 19c0-3 2.700-5 6-5s6 2 6 5M16 5.200a3 3 0 0 1 0 5.600M18 14.300c1.800.700 3 2.300 3 4.700" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.500-2h7L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><circle cx="12" cy="13" r="3.200" fill="none" stroke="currentColor" stroke-width="1.8" /></symbol>
       <symbol id="i-map" viewBox="0 0 24 24"><path d="M3.5 6.5l5-2 7 2.5 5-2v13l-5 2-7-2.5-5 2zM8.5 4.5v13M15.5 7v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></symbol>
       <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
@@ -107,6 +108,9 @@
           </div>
           <button class="glass icon-btn round together-btn" id="together-open" type="button" aria-haspopup="dialog" aria-label="ฟังด้วยกัน" title="ฟังด้วยกัน" hidden>
             <svg class="icon" aria-hidden="true"><use href="#i-people" /></svg><span class="count" id="together-count"></span>
+          </button>
+          <button class="glass icon-btn round" id="shot-open" type="button" aria-haspopup="dialog" aria-label="เก็บภาพฉาก" title="เก็บภาพฉาก" data-i18n-title="shot">
+            <svg class="icon" aria-hidden="true"><use href="#i-camera" /></svg>
           </button>
           <button class="glass icon-btn round lang-btn" id="lang" type="button" lang="en" aria-label="Switch to English" title="Switch to English">EN</button>
           <button class="glass icon-btn round" id="hide-ui" type="button" aria-pressed="false" aria-label="ซ่อนแผง" title="ซ่อนแผง">
@@ -229,6 +233,21 @@
           <button class="chip" id="tg-leave" type="button" data-i18n="tgLeave">ออกจากห้อง</button>
         </div>
       </div>
+    </dialog>
+    <dialog class="glass map-dialog shot" id="shot" aria-labelledby="shot-title">
+      <div class="map-head">
+        <p class="map-title" id="shot-title" data-i18n="shot">เก็บภาพฉาก</p>
+        <button class="icon-btn" id="shot-close" type="button" aria-label="ปิด" data-i18n-aria="close">
+          <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
+        </button>
+      </div>
+      <div class="shot-actions">
+        <button class="chip" id="shot-png" type="button" data-i18n="shotPng">ภาพนิ่ง PNG</button>
+        <button class="chip" id="shot-gif" type="button" data-i18n="shotGif">GIF 3 วินาที</button>
+      </div>
+      <p class="j-note" id="shot-status" role="status"></p>
+      <div class="map-frame"><img id="shot-img" alt="" hidden /></div>
+      <a class="chip shot-save" id="shot-save" data-i18n="shotSave" hidden>บันทึกไฟล์</a>
     </dialog>
     <dialog class="glass map-dialog journal" id="journal" aria-labelledby="journal-title">
       <div class="map-head">

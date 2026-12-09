@@ -7,6 +7,7 @@ import { renderMap } from './map.js';
 import { stats as growthStats, addRound, reset as resetGrowth, DECOR } from './growth.js';
 import { drawInto, px } from './scenes/kit.js';
 import { drawPlant } from './scenes/grow.js';
+import { quantize, gifWriter } from './gif.js';
 import { createTogether, available as togetherOn, invited, linkFor } from './together.js';
 
 (() => {
@@ -881,6 +882,92 @@ import { createTogether, available as togetherOn, invited, linkFor } from './tog
     $('hide-ui').setAttribute('aria-label', label);
     $('hide-ui').title = label;
   }
+
+  // ---------------------------------------------------------------- keeping a moment
+
+  // The camera button saves what the scene looks like now (never the panels): a PNG, or three
+  // seconds of it as a GIF that loops. Both are made here in the page and offered as a download.
+  const SHOT = { scale: 3, gifScale: 2, frames: 36 }; // a 640 x 360 scene comes out 1920 x 1080; the GIF 1280 x 720
+  let shotUrl = null;
+  let shooting = false;
+
+  function showShot(blob, ext) {
+    if (shotUrl) URL.revokeObjectURL(shotUrl);
+    shotUrl = URL.createObjectURL(blob);
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+    $('shot-img').src = shotUrl;
+    $('shot-img').hidden = false;
+    const a = $('shot-save');
+    a.href = shotUrl;
+    a.download = `lofi-room-${sceneId}-${stamp}.${ext}`;
+    a.hidden = false;
+    const kb = blob.size / 1024;
+    $('shot-status').textContent = t('shotReady', ext.toUpperCase(), kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB');
+  }
+  function shotBusy(on) {
+    shooting = on;
+    $('shot-png').disabled = $('shot-gif').disabled = on;
+  }
+
+  function takePng() {
+    const img = window.LofiScenes.grab();
+    const small = document.createElement('canvas');
+    small.width = img.width;
+    small.height = img.height;
+    small.getContext('2d').putImageData(img, 0, 0);
+    const big = document.createElement('canvas');
+    big.width = img.width * SHOT.scale;
+    big.height = img.height * SHOT.scale;
+    const c = big.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    c.drawImage(small, 0, 0, big.width, big.height);
+    big.toBlob((blob) => blob && showShot(blob, 'png'), 'image/png');
+  }
+
+  function takeGif() {
+    if (shooting) return;
+    shotBusy(true);
+    const frames = [];
+    $('shot-status').textContent = t('shotRecording', 0);
+    window.LofiScenes.watch(() => {
+      frames.push(window.LofiScenes.grab());
+      $('shot-status').textContent = t('shotRecording', Math.round((frames.length / SHOT.frames) * 100));
+      if (frames.length < SHOT.frames) return;
+      window.LofiScenes.watch(null);
+      encodeGif(frames);
+    });
+  }
+  /** Turn the frames into a file a few at a time, so the page (and the music) never stalls. */
+  async function encodeGif(frames) {
+    const { width, height } = frames[0];
+    const pause = () => new Promise((r) => setTimeout(r));
+    $('shot-status').textContent = t('shotEncoding', 0);
+    await pause();
+    // the palette comes from a spread of the frames; colours it never saw go to their nearest
+    const { palette, indexOf } = quantize([0, 0.25, 0.5, 0.75, 1].map((f) => frames[Math.round(f * (frames.length - 1))].data));
+    const gif = gifWriter({ width, height, palette, delay: 8, scale: SHOT.gifScale });
+    for (let f = 0; f < frames.length; f++) {
+      const d = frames[f].data;
+      const idx = new Uint8Array(width * height);
+      for (let i = 0, p = 0; i < idx.length; i++, p += 4) idx[i] = indexOf(d[p], d[p + 1], d[p + 2]);
+      gif.add(idx);
+      frames[f] = null; // done with it
+      $('shot-status').textContent = t('shotEncoding', Math.round(((f + 1) / frames.length) * 100));
+      await pause();
+    }
+    showShot(new Blob([gif.end()], { type: 'image/gif' }), 'gif');
+    shotBusy(false);
+  }
+
+  $('shot-open').addEventListener('click', () => {
+    if (!shooting && !shotUrl) $('shot-status').textContent = t('shotHint');
+    $('shot-gif').hidden = window.LofiScenes.still; // nothing moves with reduced motion on
+    $('shot').showModal();
+  });
+  $('shot-close').addEventListener('click', () => $('shot').close());
+  $('shot').addEventListener('click', (e) => e.target === $('shot') && $('shot').close());
+  $('shot-png').addEventListener('click', takePng);
+  $('shot-gif').addEventListener('click', takeGif);
 
   // ---------------------------------------------------------------- listening together
 
