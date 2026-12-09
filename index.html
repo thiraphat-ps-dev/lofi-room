@@ -47,6 +47,7 @@
       <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 20v-8M12 12c0-3.5-2.5-6-7-6 0 4 2.5 6.500 7 6zM12 14c0-3 2.200-5 6.500-5 0 3.500-2.200 5.500-6.500 5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-people" viewBox="0 0 24 24"><path d="M9 11a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400zM3 19c0-3 2.700-5 6-5s6 2 6 5M16 5.200a3 3 0 0 1 0 5.600M18 14.300c1.800.700 3 2.300 3 4.700" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-screen" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM9 20h6M12 16v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.500-2h7L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><circle cx="12" cy="13" r="3.200" fill="none" stroke="currentColor" stroke-width="1.8" /></symbol>
       <symbol id="i-map" viewBox="0 0 24 24"><path d="M3.5 6.5l5-2 7 2.5 5-2v13l-5 2-7-2.5-5 2zM8.5 4.5v13M15.5 7v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></symbol>
       <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
@@ -60,6 +61,7 @@
       <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
     </svg>
 
+    <p class="saver-hint" id="saver-hint" aria-live="polite"></p>
     <div class="hud" id="hud">
       <header class="top">
         <div class="clock">
@@ -111,6 +113,9 @@
           </button>
           <button class="glass icon-btn round" id="shot-open" type="button" aria-haspopup="dialog" aria-label="เก็บภาพฉาก" title="เก็บภาพฉาก" data-i18n-title="shot">
             <svg class="icon" aria-hidden="true"><use href="#i-camera" /></svg>
+          </button>
+          <button class="glass icon-btn round" id="saver-open" type="button" aria-label="โหมดพักจอ" title="โหมดพักจอ" data-i18n-title="saver">
+            <svg class="icon" aria-hidden="true"><use href="#i-screen" /></svg>
           </button>
           <button class="glass icon-btn round lang-btn" id="lang" type="button" lang="en" aria-label="Switch to English" title="Switch to English">EN</button>
           <button class="glass icon-btn round" id="hide-ui" type="button" aria-pressed="false" aria-label="ซ่อนแผง" title="ซ่อนแผง">

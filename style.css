@@ -807,6 +807,12 @@ body.idle {
   .tools {
     gap: 8px; /* so the camera fits on the first row too */
   }
+  .tools #amb-vol {
+    width: 44px; /* room for the screensaver button on the second row */
+  }
+  .tools .timer-box {
+    order: 1; /* after that button, on a row of its own */
+  }
   .time-btn span {
     display: none;
   }
@@ -1075,4 +1081,44 @@ body.idle {
 }
 .shot-save[hidden] {
   display: none;
+}
+
+/* Screensaver: only the scene and the clock */
+.saver-hint {
+  display: none;
+}
+body.saver {
+  cursor: none;
+}
+body.saver .tools,
+body.saver .collapsible {
+  display: none;
+}
+body.saver .bottom {
+  visibility: hidden; /* not display: none, so a YouTube station keeps playing */
+}
+body.saver .saver-hint {
+  display: block;
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 5;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(10, 8, 16, 0.55);
+  color: var(--ink);
+  font-size: 13px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: saver-hint 5s ease forwards;
+}
+@keyframes saver-hint {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }

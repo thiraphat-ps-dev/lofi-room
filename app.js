@@ -883,6 +883,46 @@ import { createTogether, available as togetherOn, invited, linkFor } from './tog
     $('hide-ui').title = label;
   }
 
+  // ---------------------------------------------------------------- screensaver
+
+  // The screen button leaves only the scene and the clock, full screen, and rides on to the next
+  // scene every few minutes. The music keeps playing. Any click, tap or key comes back.
+  const SAVER_S = Math.max(5, Number(store.get('saverEvery', 180)) || 180); // seconds in each scene
+  let saver = null; // { timer, lock, full } while it is on
+  function saverOn() {
+    if (saver) return;
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    saver = { timer: setInterval(() => !document.hidden && stepScene(1), SAVER_S * 1000), lock: null, full: false };
+    document.body.classList.add('saver');
+    $('saver-hint').textContent = t('saverHint');
+    // full screen and a screen that stays awake, where the browser allows them; fine without
+    document.documentElement.requestFullscreen?.().then(() => saver && (saver.full = true)).catch(() => {});
+    keepAwake();
+    setTimeout(() => {
+      if (!saver) return;
+      addEventListener('pointerdown', saverOff);
+      addEventListener('keydown', saverOff);
+    });
+  }
+  function keepAwake() {
+    if (!saver || document.hidden) return;
+    navigator.wakeLock?.request('screen').then((lock) => (saver ? (saver.lock = lock) : lock.release())).catch(() => {});
+  }
+  function saverOff() {
+    if (!saver) return;
+    clearInterval(saver.timer);
+    saver.lock?.release().catch(() => {});
+    const full = saver.full;
+    saver = null;
+    document.body.classList.remove('saver');
+    removeEventListener('pointerdown', saverOff);
+    removeEventListener('keydown', saverOff);
+    if (full && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  $('saver-open').addEventListener('click', saverOn);
+  document.addEventListener('fullscreenchange', () => saver?.full && !document.fullscreenElement && saverOff()); // Esc out of full screen
+  document.addEventListener('visibilitychange', keepAwake); // the lock is dropped when the tab is hidden
+
   // ---------------------------------------------------------------- keeping a moment
 
   // The camera button saves what the scene looks like now (never the panels): a PNG, or three
