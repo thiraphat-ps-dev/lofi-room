@@ -27,6 +27,28 @@ import {
 } from './kit.js';
 import { drawWeather } from './weather.js';
 import { hdCat, catMind, stepCat, stirCat, petCat, onCat, drawCatHearts } from './animals.js';
+import { stats as growthStats, addPet } from '../growth.js';
+import { drawPlant, drawCranes, drawMoonLamp, glowMoonLamp, drawFishBowl, drawPhotos, drawYarn, drawNeko, drawSparkle } from './grow.js';
+
+// The room grows with use (growth.js): focus rounds bring on the plant on the sill and bring
+// things to decorate the room, and the cat gets used to you. `live` is the room on screen, so
+// that a round ending while you watch shows at once.
+let live = null;
+addEventListener('lofi:growth', (e) => {
+  const s = live;
+  if (!s) return;
+  const d = e.detail;
+  s.grow = d.stats;
+  const at = s.spots;
+  if (d.grew) s.sparks.push({ x: at.plant[0], y: at.plant[1] - 18, life: 36 });
+  for (const id of d.unlocked) s.sparks.push({ x: at[id][0], y: at[id][1] - 8, life: 36 });
+  if (d.round && d.stats.bond >= 1) {
+    // the cat has noticed you finishing
+    s.cat.script = [['up', 24], ['open', 16], ['sleep', 0]];
+    s.cat.hold = 0;
+    s.cat.hearts.push({ x: s.catX + 22, y: s.deskY - 26, life: 34 });
+  }
+});
 
 // Little things that happen now and then, so the room isn't the same loop every minute.
 // One starts every 20 to 60 seconds (the first soon after the room opens), never the same twice in a row.
@@ -516,7 +538,7 @@ const rainyRoom = {
       });
     }
 
-    return {
+    return (live = {
       T,
       narrow,
       win,
@@ -546,6 +568,18 @@ const rainyRoom = {
       moonMotes: makeMotes(r, moonBeam, 22),
       lampMotes: makeMotes(r, lampCone, 16),
       flash: 0,
+      grow: growthStats(),
+      sparks: [],
+      // where each thing the room earns stands: [x, the y of what it stands on or hangs from]
+      spots: {
+        plant: [win.x + Math.round(win.w * 0.1), sill - 8],
+        cranes: [win.x + Math.round(win.w * 0.2), win.y],
+        fish: [win.x + Math.round(win.w * 0.31), sill - 8],
+        neko: [win.x + Math.round(win.w * 0.62), sill - 8],
+        lamp: [win.x + Math.round(win.w * 0.9), sill - 8],
+        photos: [win.x + Math.round(win.w * 0.5), win.y - 4],
+        yarn: [catX + 42, deskY],
+      },
       splashes: [],
       lampShade: { x: sx + 8, y: sy + 18 },
       cat: catMind(),
@@ -561,7 +595,7 @@ const rainyRoom = {
       rainFar: Array.from({ length: Math.round(win.w * 0.7) }, () => ({ x: win.x + r() * win.w, y: win.y + r() * win.h, v: 4 + r() * 2, len: 3 + Math.floor(r() * 3) })),
       rainNear: Array.from({ length: Math.round(win.w * 0.25) }, () => ({ x: win.x + r() * win.w, y: win.y + r() * win.h, v: 8 + r() * 3, len: 7 + Math.floor(r() * 5) })),
       drops: Array.from({ length: Math.round(win.w / 9) }, () => ({ x: win.x + 3 + Math.floor(r() * (win.w - 6)), y: win.y + Math.floor(r() * win.h), slide: r() < 0.35, size: r() < 0.3 ? 2 : 1, trail: 0 })),
-    };
+       });
   },
   update(s) {
     const { win } = s;
@@ -625,6 +659,7 @@ const rainyRoom = {
     if (s.plane && (s.plane.x += s.plane.v) < s.win.x - 10) s.plane = null;
     if (s.moth && ++s.moth.f > s.moth.dur) s.moth = null;
     if (s.gust > 0) s.gust--;
+    s.sparks = s.sparks.filter((p) => --p.life > 0);
   },
   hot(s, x, y) {
     return onCat(s.catX, s.deskY - 12, x, y);
@@ -634,6 +669,9 @@ const rainyRoom = {
   poke(s, x, y) {
     if (this.hot(s, x, y)) {
       petCat(s.cat, s.catX, s.deskY - 12);
+      // the better it knows you, the more it makes of it
+      for (let k = 0; k < s.grow.bond; k++) s.cat.hearts.push({ x: s.catX + 14 + k * 5, y: s.deskY - 20 - k * 3, life: 28 + k * 4 });
+      addPet();
       return;
     }
     const { win } = s;
@@ -738,6 +776,16 @@ const rainyRoom = {
     const x1 = win.x + win.w + 30;
     const sagAt = (x) => win.y - 15 + Math.round(Math.sin((((x - x0) % 54) / 54) * Math.PI) * 6);
     for (let x = x0; x < x1; x += 9) px(x, sagAt(x), 9, 1, '#241a36');
+    // what the room has earned: the plant on the sill, and whatever has turned up so far
+    const { grow, spots } = s;
+    const has = (id) => grow.decor.includes(id);
+    if (has('cranes')) drawCranes(...spots.cranes, t);
+    if (has('photos')) drawPhotos([0.3, 0.42, 0.6, 0.72].map((f) => win.x + Math.round(win.w * f)).map((x) => [x, sagAt(x)]), t);
+    if (has('fish')) drawFishBowl(...spots.fish, t);
+    if (has('neko')) drawNeko(...spots.neko, t);
+    if (has('lamp')) drawMoonLamp(...spots.lamp);
+    drawPlant(...spots.plant, grow.plant, t);
+    if (has('yarn')) drawYarn(...spots.yarn);
     // mug of coffee with curling steam
     const mx = s.narrow ? win.x + 20 : Math.round(W * 0.62);
     const my = deskY - 13;
@@ -784,6 +832,8 @@ const rainyRoom = {
       ctxRef.globalAlpha = 1;
     }
     drawCatHearts(s.cat);
+    if (has('lamp')) glowMoonLamp(...spots.lamp, t, s.T.glow ?? 1);
+    for (const p of s.sparks) drawSparkle(p.x, p.y, p.life);
 
     // things that give off light stay bright
     const colors = ['#ffd27a', '#ff8fb1', '#8fd3ff', '#b6f28a', '#ffb35c'];

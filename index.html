@@ -45,6 +45,7 @@
       <symbol id="i-storm" viewBox="0 0 24 24"><path d="M7 15.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8a3.75 3.75 0 0 1 .5 7.47M13 13l-3 4.5h4l-3 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-fog" viewBox="0 0 24 24"><path d="M4 9h16M6 13h12M4 17h16M8 5h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></symbol>
       <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 20v-8M12 12c0-3.5-2.5-6-7-6 0 4 2.5 6.500 7 6zM12 14c0-3 2.200-5 6.500-5 0 3.500-2.200 5.500-6.500 5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-map" viewBox="0 0 24 24"><path d="M3.5 6.5l5-2 7 2.5 5-2v13l-5 2-7-2.5-5 2zM8.5 4.5v13M15.5 7v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></symbol>
       <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
@@ -95,6 +96,9 @@
             <button class="chip" id="focus-start" type="button">เริ่ม</button>
             <button class="icon-btn" id="focus-reset" type="button" title="รีเซ็ตเวลา" data-i18n-title="reset">
               <svg class="icon" aria-hidden="true"><use href="#i-reset" /></svg>
+            </button>
+            <button class="icon-btn" id="journal-open" type="button" aria-haspopup="dialog" aria-label="สมุดบันทึกโฟกัส" title="สมุดบันทึกโฟกัส">
+              <svg class="icon" aria-hidden="true"><use href="#i-sprout" /></svg>
             </button>
             <button class="icon-btn" id="focus-notify" type="button" aria-pressed="false" aria-label="แจ้งเตือนเมื่อหมดรอบ" title="แจ้งเตือนเมื่อหมดรอบ" hidden>
               <svg class="icon" aria-hidden="true"><use href="#i-bell" /></svg>
@@ -190,6 +194,26 @@
         <canvas id="map-canvas" aria-hidden="true"></canvas>
         <div class="map-pins" id="map-pins"></div>
       </div>
+    </dialog>
+    <dialog class="glass map-dialog journal" id="journal" aria-labelledby="journal-title">
+      <div class="map-head">
+        <p class="map-title" id="journal-title" data-i18n="journal">สมุดบันทึกโฟกัส</p>
+        <button class="icon-btn" id="journal-close" type="button" aria-label="ปิด" data-i18n-aria="close">
+          <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
+        </button>
+      </div>
+      <dl class="j-stats">
+        <div><dt data-i18n="jToday">วันนี้</dt><dd id="j-today"></dd></div>
+        <div><dt data-i18n="jStreak">ต่อเนื่อง</dt><dd id="j-streak"></dd><dd class="sub" id="j-best"></dd></div>
+        <div><dt data-i18n="jTotal">ทั้งหมด</dt><dd id="j-total"></dd><dd class="sub" id="j-time"></dd></div>
+      </dl>
+      <div class="map-frame"><canvas id="journal-canvas" aria-hidden="true"></canvas></div>
+      <div class="j-days" id="journal-days"></div>
+      <p class="j-line" id="journal-plant"></p>
+      <p class="j-head" data-i18n="jDecor">ของแต่งห้อง</p>
+      <ul class="j-decor" id="journal-decor"></ul>
+      <p class="j-line" id="journal-cat"></p>
+      <p class="j-note"><span data-i18n="jNote">ทั้งหมดอยู่ในฉากห้องฝนตก และเก็บไว้ในเบราว์เซอร์นี้เท่านั้น</span> <button class="j-reset" id="journal-reset" type="button" data-i18n="jReset">ล้างบันทึก</button></p>
     </dialog>
   </body>
 </html>

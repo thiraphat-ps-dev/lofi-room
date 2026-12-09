@@ -4,6 +4,9 @@ import { t, lang, setLang, applyStatic, group as groupName, tag as tagName, name
 import { createAmbience, audioContext } from './ambience.js';
 import { createMusic } from './music.js';
 import { renderMap } from './map.js';
+import { stats as growthStats, addRound, reset as resetGrowth, DECOR } from './growth.js';
+import { drawInto, px } from './scenes/kit.js';
+import { drawPlant } from './scenes/grow.js';
 
 (() => {
   'use strict';
@@ -627,6 +630,7 @@ import { renderMap } from './map.js';
     armed = [];
     // if the tab slept through several phases, catch up on all of them
     while (Date.now() >= endsAt - 250) {
+      if (mode === 'focus') addRound(endsAt); // a whole round done: the room grows (growth.js)
       mode = mode === 'focus' ? 'rest' : 'focus';
       endsAt += MODES[mode].secs * 1000;
     }
@@ -722,6 +726,100 @@ import { renderMap } from './map.js';
     renderTimer();
   }, 1000);
 
+  // ---------------------------------------------------------------- focus journal
+
+  // The week as a little pixel chart (a brick for every round, today in the accent colour) with
+  // the sill plant as it stands now, and under it what the room has earned and what comes next.
+  function renderJournal() {
+    const g = growthStats();
+    const cv = $('journal-canvas');
+    cv.width = 224;
+    cv.height = 84;
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ffb35c';
+    drawInto(cv, () => {
+      px(0, 0, 224, 84, '#171226');
+      for (let y = 6; y < 74; y += 12) px(4, y, 156, 1, '#211a34');
+      px(4, 74, 156, 1, '#4b3a64');
+      g.week.forEach((d, i) => {
+        const x = 7 + i * 22;
+        const today = i === 6;
+        const shown = Math.min(d.n, 11);
+        for (let k = 0; k < shown; k++) {
+          px(x, 68 - k * 6, 16, 5, today ? accent : '#7a6194');
+          px(x, 68 - k * 6, 16, 1, 'rgba(255, 255, 255, 0.25)');
+          px(x, 72 - k * 6, 16, 1, 'rgba(0, 0, 0, 0.25)');
+        }
+        if (d.n > shown) px(x + 6, 68 - shown * 6 + 2, 4, 2, today ? accent : '#7a6194'); // more than fits
+        if (!d.n) px(x + 6, 72, 4, 1, '#3a2e58');
+      });
+      // the plant on its bit of sill, by the window's night sky
+      px(166, 4, 54, 70, '#1c2452');
+      for (const [sx, sy] of [[174, 12], [190, 22], [208, 10], [214, 30], [180, 36]]) px(sx, sy, 1, 1, '#cfd8ff');
+      px(164, 74, 58, 4, '#6d5585');
+      px(164, 74, 58, 1, '#9a84b3');
+      drawPlant(193, 74, g.plant, 0);
+    });
+
+    const fmt = new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-GB', { weekday: 'short' });
+    $('journal-days').replaceChildren(
+      ...g.week.map((d, i) => {
+        const el = document.createElement('span');
+        const [y, m, day] = d.key.split('-').map(Number);
+        el.textContent = fmt.format(new Date(y, m - 1, day)) + (d.n ? ' ' + d.n : '');
+        if (i === 6) el.className = 'today';
+        return el;
+      }),
+    );
+    $('j-today').textContent = t('jRounds', g.today);
+    $('j-streak').textContent = t('jDays', g.streak);
+    $('j-best').textContent = t('jBest', g.best);
+    $('j-total').textContent = t('jRounds', g.total);
+    $('j-time').textContent = t('jTime', Math.floor(g.minutes / 60), g.minutes % 60);
+    $('journal-plant').textContent = t('jPlant', g.plant, g.plantMax) + ' · ' + (g.plantLeft ? t('jPlantLeft', g.plantLeft) : t('jPlantDone'));
+    $('journal-decor').replaceChildren(
+      ...DECOR.map((d) => {
+        const li = document.createElement('li');
+        const have = g.total >= d.at;
+        li.className = have ? 'have' : '';
+        const name = document.createElement('span');
+        name.textContent = t('decor_' + d.id);
+        const state = document.createElement('span');
+        state.textContent = have ? t('jHave') : t('jLocked', d.at - g.total);
+        li.append(name, state);
+        return li;
+      }),
+    );
+    $('journal-cat').textContent = t('jCat') + ' ' + '♥'.repeat(g.bond) + '♡'.repeat(g.bondMax - g.bond) + ' · ' + t('bond_' + g.bond);
+  }
+  function labelJournal() {
+    const b = $('journal-open');
+    const label = t(b.classList.contains('new') ? 'jNew' : 'journal');
+    b.title = label;
+    b.setAttribute('aria-label', label);
+  }
+  $('journal-open').addEventListener('click', () => {
+    $('journal-open').classList.remove('new');
+    labelJournal();
+    renderJournal();
+    $('journal').showModal();
+  });
+  $('journal-close').addEventListener('click', () => $('journal').close());
+  $('journal').addEventListener('click', (e) => e.target === $('journal') && $('journal').close());
+  $('journal-reset').addEventListener('click', () => {
+    if (!confirm(t('jResetAsk'))) return;
+    resetGrowth();
+    renderJournal();
+  });
+  // something grew or arrived: a dot on the button until the journal is next opened
+  addEventListener('lofi:growth', (e) => {
+    if (e.detail.grew || e.detail.unlocked.length) {
+      $('journal-open').classList.add('new');
+      labelJournal();
+    }
+    if ($('journal').open) renderJournal();
+  });
+  labelJournal();
+
   // ---------------------------------------------------------------- scenes + clean view
 
   // a click travels there (a short train or boat ride); at start-up the scene just appears
@@ -800,6 +898,8 @@ import { renderMap } from './map.js';
     labelTime();
     labelWeather();
     labelHide();
+    labelJournal();
+    if ($('journal').open) renderJournal();
     showNotifyState();
     setRunning(!!endsAt);
     tickClock();

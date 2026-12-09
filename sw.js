@@ -5,7 +5,7 @@
 // as the fallback when offline. Google Fonts: cache first, since those files never change.
 // Everything else (YouTube) goes straight to the network.
 
-const CACHE = 'lofi-room-v23';
+const CACHE = 'lofi-room-v24';
 const SHELL = [
   './',
   'index.html',
@@ -15,11 +15,12 @@ const SHELL = [
   'ambience.js',
   'music.js',
   'map.js',
+  'growth.js',
   'manifest.webmanifest',
   'fonts/ThiraSans-VF.woff2',
   'icons/favicon-32.png',
   'icons/icon-192.png',
-  ...['engine', 'kit', 'weather', 'festival', 'journey', 'animals', 'room', 'sea', 'snow', 'city', 'camp', 'market', 'cafe', 'temple', 'rooftop', 'train', 'library'].map((n) => `scenes/${n}.js`),
+  ...['engine', 'kit', 'weather', 'festival', 'journey', 'animals', 'grow', 'room', 'sea', 'snow', 'city', 'camp', 'market', 'cafe', 'temple', 'rooftop', 'train', 'library'].map((n) => `scenes/${n}.js`),
 ];
 
 self.addEventListener('install', (e) => {
