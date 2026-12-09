@@ -200,6 +200,7 @@ function chedi(T, cx, base, size) {
 
 const temple = {
   id: 'temple',
+  wide: 3, // three times as wide as it is tall; the camera pans (engine.js)
   name: 'วัดริมน้ำยามค่ำ',
   en: 'Riverside temple',
   accent: '#ffb84a',

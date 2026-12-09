@@ -169,6 +169,7 @@ function drawScooter(k, x, y, t) {
 
 const market = {
   id: 'market',
+  wide: 3, // three times as wide as it is tall; the camera pans (engine.js)
   name: 'ตลาดกลางคืน',
   en: 'Night market',
   accent: '#ffc857',

@@ -249,6 +249,7 @@ const onGull = (s, x, y) => s.gull?.phase === 'sit' && x >= s.perch.x - 2 && x <
 
 const seaside = {
   id: 'sea',
+  wide: 3, // three times as wide as it is tall; the camera pans (engine.js)
   name: 'ทะเลยามเย็น',
   en: 'Seaside sunset',
   accent: '#ff9e6b',

@@ -121,6 +121,7 @@ const TIMES = {
 
 const camp = {
   id: 'camp',
+  wide: 3, // three times as wide as it is tall; the camera pans (engine.js)
   name: 'แคมป์ไฟในป่า',
   en: 'Forest campfire',
   accent: '#c6f27a',

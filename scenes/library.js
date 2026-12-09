@@ -174,6 +174,7 @@ const onLadder = (s, x, y) => x > s.ladder.x - 6 && x < s.ladder.x + 18 && y > s
 
 const library = {
   id: 'library',
+  wide: 3, // three times as wide as it is tall; the camera pans (engine.js)
   name: 'ห้องสมุดยามดึก',
   en: 'Late-night library',
   accent: '#e6a57a',

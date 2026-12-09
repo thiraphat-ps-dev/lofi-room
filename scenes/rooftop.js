@@ -229,6 +229,7 @@ function onLights(s, x, y) {
 
 const rooftop = {
   id: 'rooftop',
+  wide: 3, // three times as wide as it is tall; the camera pans (engine.js)
   name: 'ดาดฟ้ากรุงเทพ',
   en: 'Bangkok rooftop',
   accent: '#b9a2ff',

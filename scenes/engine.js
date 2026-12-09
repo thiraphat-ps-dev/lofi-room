@@ -32,6 +32,47 @@ let state = null;
 
 let scale = 1;
 
+// A scene that sets `wide` (a width-to-height ratio) is built that wide whatever the screen, drawn
+// into a canvas of its own, and the screen shows a window onto it. Left alone, the camera drifts
+// slowly from one end to the other and back; dragging moves it by hand. On a phone held upright
+// this is also what lets the whole of a scene be seen.
+const world = document.createElement('canvas');
+const wctx = world.getContext('2d');
+let SW = 0; // the screen, in scene pixels
+let SH = 0;
+const cam = { x: 0, max: 0, dir: 1, touched: -1e9, drag: null };
+const PAN = 5; // scene pixels a second at full speed
+const REST = 6000; // how long after the pointer was last used before it drifts again
+const isWide = () => cam.max > 0 && !journey;
+/** The scene's width for this screen. */
+function worldWidth() {
+  const ratio = current?.wide;
+  return ratio ? Math.max(SW, Math.round(SH * ratio)) : SW;
+}
+/** Put the part of the wide scene the camera is on onto the screen; the fraction of a pixel left over is done by sliding the canvas. */
+function present() {
+  if (!isWide()) {
+    canvas.style.transform = '';
+    return;
+  }
+  const x = Math.max(0, Math.min(cam.max, cam.x));
+  const ix = Math.min(Math.floor(x), cam.max - 1);
+  ctx.drawImage(world, -ix, 0);
+  canvas.style.transform = `translateX(${-Math.round((x - ix) * scale)}px)`;
+  overlayFade();
+}
+function stepCam(dt) {
+  if (!isWide() || cam.drag || still || document.hidden) return;
+  if (performance.now() - cam.touched < REST) return;
+  // ease off towards either end, never quite stopping until it gets there
+  const edge = Math.min(cam.x, cam.max - cam.x);
+  const v = PAN * Math.max(0.12, Math.min(1, edge / 40));
+  cam.x += cam.dir * v * dt;
+  if (cam.x >= cam.max) (cam.x = cam.max), (cam.dir = -1);
+  else if (cam.x <= 0) (cam.x = 0), (cam.dir = 1);
+  present();
+}
+
 // Time of day: 'auto' follows the viewer's clock, or one of PHASES holds it there. When it
 // changes, the scene is rebuilt and the old picture fades out over the new one.
 let timeMode = 'auto';
@@ -48,8 +89,8 @@ function syncPhase(crossfade) {
   const p = wantedPhase();
   if (p === tod && state) return;
   if (crossfade && current && state && !still) {
-    fade.width = W;
-    fade.height = H;
+    fade.width = canvas.width;
+    fade.height = canvas.height;
     fade.getContext('2d').drawImage(canvas, 0, 0);
     fadeLeft = fadeLen = FADE;
   }
@@ -65,12 +106,27 @@ function syncPhase(crossfade) {
 
 function resize() {
   scale = Math.max(1, Math.round(innerHeight / TARGET_H));
-  setSize(Math.ceil(innerWidth / scale), Math.ceil(innerHeight / scale));
-  canvas.width = W;
-  canvas.height = H;
-  canvas.style.width = W * scale + 'px';
-  canvas.style.height = H * scale + 'px';
+  SW = Math.ceil(innerWidth / scale);
+  SH = Math.ceil(innerHeight / scale);
+  const ww = journey ? SW : worldWidth();
+  const was = cam.max;
+  cam.max = ww - SW;
+  // a new place opens on its middle; the same place at a new size keeps its spot
+  cam.x = cam.max > 0 ? (was > 0 && sized === current ? Math.round((cam.x / was) * cam.max) : Math.round(cam.max / 2)) : 0;
+  sized = current;
+  setSize(ww, SH);
+  // one spare column on a wide scene, for the canvas to slide across by parts of a pixel
+  canvas.width = SW + (cam.max > 0 ? 1 : 0);
+  canvas.height = SH;
+  canvas.style.width = canvas.width * scale + 'px';
+  canvas.style.height = SH * scale + 'px';
   ctx.imageSmoothingEnabled = false;
+  if (cam.max === 0) canvas.style.transform = '';
+  if (cam.max > 0) {
+    world.width = ww;
+    world.height = SH;
+    wctx.imageSmoothingEnabled = false;
+  }
   if (current) {
     state = current.init();
     buildWeather(current, state);
@@ -81,19 +137,23 @@ function resize() {
 
 // A ride between two scenes (journey.js), drawn instead of a scene while it lasts.
 let journey = null;
+let sized = null; // the scene the canvas was last sized for
 
 function paint(t) {
   if (!current || !state) return;
-  setCtx(ctx);
   if (journey) {
+    setCtx(ctx);
     drawJourney(journey, t);
     overlayFade();
     return;
   }
+  const wide = isWide();
+  setCtx(wide ? wctx : ctx);
   current.draw(state, t);
   if (!current.sky?.inline) drawWeather(t); // an indoor scene draws it behind its window frame
   drawFestivalFront(t);
-  overlayFade();
+  if (wide) present();
+  else overlayFade();
 }
 function overlayFade() {
   if (fadeLeft > 0) {
@@ -105,8 +165,8 @@ function overlayFade() {
 }
 /** Hold what is on screen now, to fade out over whatever comes next. */
 function holdFrame(frames) {
-  fade.width = W;
-  fade.height = H;
+  fade.width = canvas.width;
+  fade.height = canvas.height;
   fade.getContext('2d').drawImage(canvas, 0, 0);
   fadeLeft = fadeLen = frames;
 }
@@ -126,6 +186,12 @@ function go(id) {
   if (journey) journey.to = to;
   else {
     holdFrame(10);
+    if (cam.max > 0) {
+      // the ride is drawn at the screen's own size
+      cam.max = cam.x = 0;
+      canvas.style.transform = '';
+      setSize(SW, SH);
+    }
     journey = startJourney(current, to);
   }
   document.documentElement.style.setProperty('--accent', to.accent);
@@ -151,8 +217,10 @@ function set(id) {
 let acc = 0;
 let last = performance.now();
 function frame(now) {
-  acc += Math.min(250, now - last);
+  const dt = Math.min(250, now - last);
+  acc += dt;
   last = now;
+  stepCam(dt / 1000);
   if (acc >= STEP && current) {
     while (acc >= STEP && journey) {
       stepJourney(journey);
@@ -188,12 +256,52 @@ addEventListener('pointermove', (e) => {
 // A scene can answer the pointer: hot(state, x, y) says whether something there can be poked
 // (the cursor turns into a hand), poke(state, x, y) is a click or tap on it. Clicks on the
 // panels never get here: the HUD only takes the pointer over its panels.
-const at = (e) => [Math.floor(e.clientX / scale), Math.floor(e.clientY / scale)];
+const at = (e) => [Math.floor(e.clientX / scale + (isWide() ? cam.x : 0)), Math.floor(e.clientY / scale)];
+const touch = () => (cam.touched = performance.now());
+addEventListener('pointermove', touch);
+addEventListener('pointerdown', touch);
+addEventListener('keydown', touch);
+canvas.style.touchAction = 'none'; // a finger drags the camera, not the page
+// On a wide scene the pointer might be starting a drag, so the poke waits for it to lift without
+// having gone anywhere; elsewhere it lands at once, as it always has.
 canvas.addEventListener('pointerdown', (e) => {
-  if (current?.poke && state) current.poke(state, ...at(e));
+  if (!isWide()) {
+    if (current?.poke && state) current.poke(state, ...at(e));
+    return;
+  }
+  cam.drag = { id: e.pointerId, x0: e.clientX, cam0: cam.x, moved: false };
+  canvas.setPointerCapture?.(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
+  const d = cam.drag;
+  if (d && d.id === e.pointerId) {
+    const dx = e.clientX - d.x0;
+    if (!d.moved && Math.abs(dx) < 5) return;
+    d.moved = true;
+    const x = Math.max(0, Math.min(cam.max, d.cam0 - dx / scale));
+    if (x !== cam.x) cam.dir = x > cam.x ? 1 : -1; // and it carries on the way it was pushed
+    cam.x = x;
+    canvas.style.cursor = 'grabbing';
+    present();
+    return;
+  }
   canvas.style.cursor = current?.hot && state && current.hot(state, ...at(e)) ? 'pointer' : '';
+});
+const drop = (e) => {
+  const d = cam.drag;
+  if (!d || d.id !== e.pointerId) return;
+  cam.drag = null;
+  canvas.style.cursor = '';
+  if (!d.moved && e.type === 'pointerup' && isWide() && current?.poke && state) current.poke(state, ...at(e));
+};
+canvas.addEventListener('pointerup', drop);
+canvas.addEventListener('pointercancel', drop);
+// arrow keys nudge the camera too (not while typing in a field)
+addEventListener('keydown', (e) => {
+  if (!isWide() || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  cam.dir = e.key === 'ArrowRight' ? 1 : -1;
+  cam.x = Math.max(0, Math.min(cam.max, cam.x + cam.dir * 24));
+  present();
 });
 // peek() is for poking at a scene from the console: LofiScenes.peek().state.car = { f: 0, dur: 40, dir: 1 }
 // time(mode) sets 'auto' or a fixed phase; phase() is the one showing now.
@@ -234,7 +342,7 @@ window.LofiScenes = {
   toMidnight,
   weatherNow,
   weatherSound,
-  peek: () => ({ scene: current, state, weather }),
+  peek: () => ({ scene: current, state, weather, cam }),
 };
 // ?festival=newyear (or christmas, loykrathong, cny, songkran) shows one on any day
 const preview = new URLSearchParams(location.search).get('festival');

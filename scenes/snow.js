@@ -190,6 +190,7 @@ const onRobin = (s, x, y) => s.robin?.phase === 'sit' && Math.abs(x - s.perch.x 
 
 const cabin = {
   id: 'snow',
+  wide: 3, // three times as wide as it is tall; the camera pans (engine.js)
   name: 'กระท่อมหิมะ',
   en: 'Snowy cabin',
   accent: '#9fe3ff',

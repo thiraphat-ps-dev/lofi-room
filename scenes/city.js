@@ -254,6 +254,7 @@ function drawGlyph(g, x, y, color) {
 
 const neon = {
   id: 'city',
+  wide: 3, // three times as wide as it is tall; the camera pans (engine.js)
   name: 'เมืองนีออน',
   en: 'Neon city',
   accent: '#ff5fd2',
