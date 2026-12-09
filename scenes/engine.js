@@ -15,6 +15,7 @@ import cafe from './cafe.js';
 import temple from './temple.js';
 import rooftop from './rooftop.js';
 import train from './train.js';
+import library from './library.js';
 import { weather, buildWeather, stepWeather, drawWeather, setWeatherMode, kindsFor, weatherSound, skyRects } from './weather.js';
 import { startJourney, stepJourney, drawJourney } from './journey.js';
 import { buildFestival, stepFestival, drawFestivalFront, holdFestival, festivalNow, toMidnight } from './festival.js';
@@ -25,7 +26,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STEP = 1000 / 12; // pixel art reads best at a low, steady frame rate
 const TARGET_H = 360;
 
-const SCENES = [rainyRoom, seaside, cabin, neon, camp, market, cafe, temple, rooftop, train];
+const SCENES = [rainyRoom, seaside, cabin, neon, camp, market, cafe, temple, rooftop, train, library];
 let current = null;
 let state = null;
 

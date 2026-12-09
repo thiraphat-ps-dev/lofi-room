@@ -409,6 +409,29 @@ const BEDS = {
     };
   },
 
+  library(out, phase) {
+    // a big quiet room: almost nothing, the long-case clock, a board settling, a page somewhere
+    const nodes = [src('brown', chain(filt('lowpass', 140), amp(0.1), out))];
+    let tock = false;
+    const clock = every(1, 1, (at) => {
+      tock = !tock;
+      burst(out, at, { type: 'bandpass', f: tock ? 1900 : 2500, q: 5, vol: 0.02, decay: 0.03 });
+      burst(out, at, { kind: 'brown', type: 'lowpass', f: 300, vol: 0.03, decay: 0.04 });
+    });
+    const boards = every(25, 70, (at) => tone(chain(filt('bandpass', 500, 3), out), at, { f: rand(150, 210), to: rand(220, 280), type: 'sawtooth', vol: 0.02, attack: 0.1, decay: 0.5 }));
+    const pages = every(18, 45, (at) => burst(out, at, { type: 'bandpass', f: 2400, to: 4800, q: 0.7, vol: 0.012, attack: 0.05, decay: 0.2 }));
+    const birds = phase === 'day' || phase === 'dawn' ? every(8, 22, (at) => bird(chain(filt('lowpass', 1800), out), at, 0.014)) : () => {};
+    return {
+      nodes,
+      tick(now) {
+        clock(now);
+        boards(now);
+        pages(now);
+        birds(now);
+      },
+    };
+  },
+
   rooftop(out, phase) {
     // the city a long way down: a low roar of traffic, the air conditioner beside us, a horn
     // now and then, crickets after dark and mynas by day
@@ -708,6 +731,22 @@ const SFX = {
     g.gain.linearRampToValueAtTime(0.6, at + 3.6);
     g.gain.linearRampToValueAtTime(0, at + 4.6);
     for (let k = 0; k < 30; k++) burst(out, at + 0.5 + k * 0.11, { type: 'bandpass', f: 1400, q: 2, vol: 0.05, decay: 0.03 });
+  },
+  page(out, at) {
+    burst(out, at, { type: 'bandpass', f: 2200, to: 5200, q: 0.7, vol: 0.05, attack: 0.05, decay: 0.2 });
+    burst(out, at + 0.22, { type: 'bandpass', f: 1500, q: 1, vol: 0.025, decay: 0.05 });
+  },
+  thud(out, at) {
+    // a book landing flat on the boards
+    burst(out, at, { kind: 'brown', type: 'lowpass', f: 190, vol: 0.5, decay: 0.14 });
+    burst(out, at, { type: 'bandpass', f: 900, q: 1, vol: 0.05, decay: 0.03 });
+  },
+  chime(out, at) {
+    // the clock's quarter: four soft notes on its rods
+    [659, 523, 587, 392].forEach((f, i) => {
+      tone(out, at + i * 0.6, { f, type: 'sine', vol: 0.05, attack: 0.004, decay: 2.2 });
+      tone(out, at + i * 0.6, { f: f * 2.76, type: 'sine', vol: 0.012, attack: 0.004, decay: 0.9 });
+    });
   },
   switch(out, at) {
     burst(out, at, { type: 'highpass', f: 3000, vol: 0.1, decay: 0.015 });

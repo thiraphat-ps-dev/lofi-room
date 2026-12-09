@@ -67,6 +67,7 @@ import { renderMap } from './map.js';
     { group: 'วิทยุ Lofi Room', url: 'lofi:snow', title: 'หิมะเงียบ', en: 'Quiet snow', tag: 'สร้างสด' },
     { group: 'วิทยุ Lofi Room', url: 'lofi:temple', title: 'คืนลอยโคม', en: 'Lantern night', tag: 'สร้างสด' },
     { group: 'วิทยุ Lofi Room', url: 'lofi:train', title: 'รถไฟสายดึก', en: 'The late train', tag: 'สร้างสด' },
+    { group: 'วิทยุ Lofi Room', url: 'lofi:library', title: 'ห้องสมุดเงียบ', en: 'Quiet library', tag: 'สร้างสด' },
     { group: 'วิทยุ Lofi Room', url: 'lofi:rooftop', title: 'ดาดฟ้ายามดึก', en: 'Rooftop after midnight', tag: 'สร้างสด' },
     { group: 'Lofi', url: yt('rFZHOHl-L8A'), title: 'Lofi Girl · beats to relax/study', tag: 'ไลฟ์' },
     { group: 'Lofi', url: yt('uWzSqdcfPZw'), title: 'lofi hip hop radio', tag: 'ไลฟ์' },
