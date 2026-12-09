@@ -374,6 +374,37 @@ const BEDS = {
     };
   },
 
+  rooftop(out, phase) {
+    // the city a long way down: a low roar of traffic, the air conditioner beside us, a horn
+    // now and then, crickets after dark and mynas by day
+    const nodes = [];
+    const roar = amp(0.35);
+    nodes.push(src('brown', chain(filt('lowpass', 300), roar, out)));
+    const r = wander(roar.gain, phase === 'night' ? 0.2 : 0.3, phase === 'night' ? 0.4 : 0.55, 1, 3);
+    const ac = ctx.createOscillator();
+    ac.type = 'triangle';
+    ac.frequency.value = 50;
+    ac.connect(chain(filt('lowpass', 220), amp(0.035), out));
+    ac.start();
+    nodes.push(ac);
+    nodes.push(src('white', chain(filt('bandpass', 900, 1.5), amp(0.006), out))); // its fan
+    const horns = every(7, 24, (at) => {
+      const bp = filt('bandpass', 700, 2);
+      bp.connect(out);
+      tone(bp, at, { f: rand(330, 430), type: 'sawtooth', vol: 0.012, attack: 0.02, decay: rand(0.15, 0.45) });
+    });
+    const night = phase === 'night' || phase === 'dusk';
+    const life = night ? every(0.8, 2.4, (at) => cricket(out, at, 0.014)) : every(5, 14, (at) => bird(out, at, 0.03));
+    return {
+      nodes,
+      tick(now) {
+        r(now);
+        horns(now);
+        life(now);
+      },
+    };
+  },
+
   cafe(out, phase) {
     const crowd = crowdBed(out, 0.14);
     const nodes = [...crowd.nodes];
@@ -583,6 +614,41 @@ const SFX = {
       const big = Math.random() < 0.12;
       burst(out, k, { kind: 'white', type: 'bandpass', f: big ? 900 : 2200, q: 0.8, vol: big ? 0.22 : 0.09, decay: big ? 0.12 : 0.04 });
     }
+  },
+  gecko(out, at, { n = 5 } = {}) {
+    // a tokay gecko: a rattle to clear its throat, then "tuk-kae" a few times, each one fainter
+    const bp = filt('bandpass', 900, 2.5);
+    bp.connect(out);
+    for (let k = 0; k < 6; k++) burst(out, at + k * 0.07, { type: 'bandpass', f: 1300, q: 3, vol: 0.02, decay: 0.03 });
+    for (let i = 0; i < n; i++) {
+      const t = at + 0.7 + i * 1.05;
+      const v = 0.12 * (1 - i / (n + 2));
+      tone(bp, t, { f: 520, to: 610, type: 'square', vol: v, attack: 0.01, decay: 0.09 });
+      tone(bp, t + 0.28, { f: 470, to: 320, type: 'square', vol: v * 1.1, attack: 0.02, decay: 0.24 });
+    }
+  },
+  jet(out, at, { dur = 12, dir = -1 } = {}) {
+    // an airliner high overhead, crossing from one speaker to the other
+    if (dir && ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.setValueAtTime(-0.7 * dir, at);
+      pan.pan.linearRampToValueAtTime(0.7 * dir, at + dur);
+      pan.connect(out);
+      out = pan;
+    }
+    const lp = filt('lowpass', 500);
+    lp.frequency.setValueAtTime(350, at);
+    lp.frequency.linearRampToValueAtTime(900, at + dur * 0.45);
+    lp.frequency.linearRampToValueAtTime(250, at + dur);
+    const g = amp(0);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(0.22, at + dur * 0.45);
+    g.gain.linearRampToValueAtTime(0, at + dur);
+    src('brown', chain(lp, g, out), at, dur + 0.1);
+  },
+  switch(out, at) {
+    burst(out, at, { type: 'highpass', f: 3000, vol: 0.1, decay: 0.015 });
+    burst(out, at + 0.04, { type: 'bandpass', f: 1400, q: 2, vol: 0.06, decay: 0.03 });
   },
   boing(out, at) {
     tone(out, at, { f: 300, to: 600, type: 'triangle', vol: 0.06, attack: 0.01, decay: 0.25 });

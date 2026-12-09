@@ -15,8 +15,9 @@ const PLACES = {
   city: [0.68, 0.3],
   sea: [0.82, 0.78],
   temple: [0.3, 0.8], // on the river that runs down to the south coast
+  rooftop: [0.65, 0.5], // on the edge of town, looking at the towers
 };
-const RAIL = ['snow', 'camp', 'temple', 'cafe', 'market', 'room', 'city'];
+const RAIL = ['snow', 'camp', 'temple', 'cafe', 'market', 'room', 'rooftop', 'city'];
 const FERRY = ['market', 'sea'];
 
 const BAYER = [

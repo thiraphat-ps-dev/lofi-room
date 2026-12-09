@@ -52,6 +52,7 @@ export const MOODS = {
   market: { keys: [0, 5, 7], mode: 'major', bpm: 86, chords: 'ep', lead: 'bell', lp: 2800, crackle: 0.6, drums: 1 },
   cafe: { keys: [10, 3, 5], mode: 'major', bpm: 84, chords: 'ep', lead: 'bell', lp: 3000, crackle: 0.5, drums: 0.9 },
   temple: { keys: [7, 0, 5], mode: 'major', bpm: 66, chords: 'ep', lead: 'bell', lp: 2100, crackle: 0.6, drums: 0.55 },
+  rooftop: { keys: [1, 8, 6], mode: 'minor', bpm: 78, chords: 'ep', lead: 'bell', lp: 2400, crackle: 0.6, drums: 0.85 },
 };
 
 // A track's sections: [name, bars]. Drums, bass and melody come in and drop out by section.
